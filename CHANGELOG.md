@@ -5,6 +5,38 @@ bar and the imprint is the entry it belongs to; the `.scanruler` projects it
 saves carry the same number as `appVersion`. How a release is cut is in
 `docs/development.md` under "Releases".
 
+## Fork: ozonejunkieau/ScanRuler `dev`
+
+This section is on the fork's `dev` branch only, never in a pull request
+upstream. `dev` is upstream `main` with these open pull requests merged in,
+to use them before they land:
+
+- [#160](https://github.com/CNCKitchen/ScanRuler/pull/160) **Paraboloid**
+  (its own entry is under Unreleased below).
+- [#155](https://github.com/CNCKitchen/ScanRuler/pull/155) **Name a fitted
+  surface when creating it** (its own entry is under Unreleased below).
+- [#133](https://github.com/CNCKitchen/ScanRuler/pull/133) **Point clouds,
+  Merge workspace, Cloud Tools and Reverse engineer on clouds**. A face-less
+  PLY (ASCII or binary), XYZ, ASC or PTS opens as a scan, as long as it
+  carries normals: a cloud without them is refused. Fits, sections,
+  segmenting, auto-align and a point-based deviation work on it; what needs
+  triangles (the deviation map against a reference, volume, wall thickness,
+  curvature and the like) is greyed out with the reason. **Mesh this cloud**
+  turns it into a mesh. Very large clouds can be thinned as they are read.
+  The **Merge** workspace aligns and merges several scans; **Cloud Tools**
+  cleans and thins clouds; Reverse engineer works on clouds too.
+
+Changes made on `dev` to carry #133 on top of the current `main`:
+
+- Main's GLB and PDF import sit beside the cloud formats in the open dialog
+  and the error texts.
+- Main's pre-deform export is classed as not needing triangles, so it works
+  with a cloud open.
+- ICP has a `widenCut` option, on by default (main's behaviour). Merge's
+  layer alignment turns it off: main's widened cut made two layers that do
+  not touch read as matched.
+- #133's tests follow main's newer worker progress messages and pins.
+
 ## Unreleased
 
 - **Paraboloid** (2026-12-05). A new element, the paraboloid of revolution
