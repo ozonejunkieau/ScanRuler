@@ -19,6 +19,12 @@ saves carry the same number as `appVersion`. How a release is cut is in
   `element.fit_marked` as kind `paraboloid`. It is not written to the STEP
   export, which has no paraboloid surface. Projects without paraboloids open
   as before.
+- **Name a fitted surface when creating it** (Reverse engineer). Fit surface
+  opens with the next available Surface number. Type a name to use it in the
+  feature list and give its body the same name followed by “Shell”. Keeping the
+  suggested name or clearing the field leaves the body numbered “Shell 1”,
+  “Shell 2”, and so on. Typing the name keeps the current fit preview. Press
+  Enter in the Name field to create the surface once the region is ready.
 
 ## 0.12.3 — 2026-12-03
 
