@@ -30,6 +30,7 @@ const NEEDS: Record<string, Req> = {
   'scan-qa': { type: 'scan-qa', sample: 100, rims: 3 },
   'scan-rim': { type: 'scan-rim', index: 0 },
   'closed-shells': { type: 'closed-shells', which: 'scan' },
+  'fit-circle-plane': { type: 'fit-circle-plane', vertices: Uint32Array.from([0, 1, 2, 3, 4, 5]), plane: { center: [0, 0, 0], normal: [0, 0, 1], sigma: 0 }, settings: { method: 'gaussian', sigma: 3 } },
 }
 
 // Ops meant to succeed on the 12-triangle box, replying `<op>-ok`.
