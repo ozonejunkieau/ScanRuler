@@ -144,6 +144,29 @@ export async function fitParaboloid(page, { f = 30 } = {}, { click, previewReady
   return ready
 }
 
+/** A plate with a chamfered bore: a disc about the hole, its top face at
+ *  `top`, a 45° chamfer down to the bore, and the bore's wall below — what a
+ *  tapped hole looks like from above, mouth and wall and nothing else.
+ *  Built in rings about the hole, so its centre, radius and the face's height
+ *  are exact. Returns the STL's path. */
+export function holePlateScan({ hole = [6, -4], bore = 4, chamfer = 0.25, top = 10, depth = 10, outer = 25, around = 180 } = {}) {
+  const rings = []
+  for (let z = top - depth; z < top - chamfer - 1e-9; z += 0.5) rings.push([bore, z])
+  for (let k = 0; k <= 4; k++) rings.push([bore + (chamfer * k) / 4, top - chamfer + (chamfer * k) / 4])
+  for (let k = 1; k <= 60; k++) rings.push([bore + chamfer + ((outer - bore - chamfer) * k) / 60, top])
+  const at = ([r, z], k) => [hole[0] + r * Math.cos((2 * Math.PI * k) / around), hole[1] + r * Math.sin((2 * Math.PI * k) / around), z]
+  const tris = []
+  for (let j = 0; j + 1 < rings.length; j++) {
+    for (let k = 0; k < around; k++) {
+      const a = at(rings[j], k), b = at(rings[j], (k + 1) % around), c = at(rings[j + 1], (k + 1) % around), d = at(rings[j + 1], k)
+      tris.push(a, c, b, a, d, c)
+    }
+  }
+  const path = join(mkdtempSync(join(tmpdir(), 'scanruler-hole-')), 'hole-plate.stl')
+  writeFileSync(path, stl('ScanRuler e2e hole plate', tris))
+  return path
+}
+
 /** A ball bar without its bar: two balls of radius `r`, their centres
  *  `distance` apart along Y — what the agent check measures where the real
  *  scan (ballbar.stl) is not at hand. Returns the STL's path. */

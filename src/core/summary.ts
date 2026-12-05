@@ -198,6 +198,12 @@ export function buildSummary(
         lines.push(`  searched on a marked surface of ${el.source.selection.length} points`)
       }
     }
+    if (el.source.type === 'fitted' && el.source.plane) {
+      const { ref, maxDepth } = el.source.plane
+      lines.push(
+        `  fitted to marked points off ${nameOf(ref)}${maxDepth !== undefined ? `, no deeper than ${len(maxDepth)}` : ''}; the circle lies in it`,
+      )
+    }
     const f = el.fit
     if (!f) {
       lines.push(`  no geometry — ${el.message ?? 'unavailable'}`)

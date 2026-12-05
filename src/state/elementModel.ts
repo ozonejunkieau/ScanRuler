@@ -12,7 +12,7 @@ import { ConstructionError, creationMethod, evaluateConstruction, scanFreeMethod
 import type { Extension } from '../core/elements/extend'
 import { moveGuide, type FitGuide } from '../core/fit/guide'
 import { isOrientable, type Orient, OrientError, orientFit, referenceNormal } from '../core/elements/orient'
-import type { ElementKind, ElementSource, FitData, FitOutput, FitSettings, Vec3 } from '../core/types'
+import type { CirclePlaneRef, ElementKind, ElementSource, FitData, FitOutput, FitSettings, Vec3 } from '../core/types'
 import { PALETTE } from './palette'
 
 /** Colour of the nth element (1-based). Used for the element itself and, while
@@ -206,6 +206,15 @@ export function keptOf(d: Draft | null): Draft | null {
   return takesSurface(creationMethod(d.kind, d.method)) ? d : null
 }
 
+/** The plane a circle fitted to marked points lies in, as the element's
+ *  recipe keeps it — the slot and the depth field of the draft. Nothing for
+ *  any other draft, and for this one nothing until a plane is chosen. */
+export function planeOfDraft(d: Pick<Draft, 'kind' | 'method' | 'refs' | 'params'>): { plane?: CirclePlaneRef } {
+  if (d.kind !== 'circle' || d.method !== 'circle-marked' || d.refs[0] == null) return {}
+  const depth = d.params[0]
+  return { plane: { ref: d.refs[0], ...(Number.isFinite(depth) ? { maxDepth: depth } : {}) } }
+}
+
 /** The pick-mode method of a kind — the one a picked element re-opens on. */
 function pickMethodOf(kind: ElementKind): string {
   return kind === 'circle' ? 'circle-points' : 'pick'
@@ -215,6 +224,8 @@ function pickMethodOf(kind: ElementKind): string {
  *  re-opens on. */
 function methodOf(el: Element): string {
   if (el.source.type === 'constructed') return el.source.method
+  // A circle fitted to marked points in a plane is the one fit of its kind.
+  if (el.source.type === 'fitted' && el.source.plane) return 'circle-marked'
   return el.source.type === 'picked' ? pickMethodOf(el.kind) : 'fit'
 }
 
@@ -263,10 +274,18 @@ export function draftFromElement(
     )
   }
   if (el.source.type === 'picked') return base
-  const { seeds, selection, guide } = el.source
+  const { seeds, selection, guide, plane } = el.source
   const picks: [number, number, number][] = []
   for (let i = 0; i + 2 < seeds.length; i += 3) picks.push([seeds[i], seeds[i + 1], seeds[i + 2]])
-  return { ...base, picks, selection, ...(guide ? { guide } : {}) }
+  // The plane a circle lies in comes back in its slot, and how deep it takes
+  // points in its field — empty when it takes them at any depth.
+  return {
+    ...base,
+    picks,
+    selection,
+    ...(guide ? { guide } : {}),
+    ...(plane ? { refs: [plane.ref], params: [plane.maxDepth ?? NaN] } : {}),
+  }
 }
 
 /** Elements an edited element must not be built on: itself, and everything
@@ -555,7 +574,10 @@ export function dependentsOf(id: number, elements: Element[], withOrient = false
     grew = false
     for (const el of elements) {
       if (doomed.has(el.id)) continue
-      const built = el.source.type === 'constructed' && el.source.refs.some((r) => doomed.has(r))
+      const built =
+        (el.source.type === 'constructed' && el.source.refs.some((r) => doomed.has(r))) ||
+        // A circle fitted in a plane is built on it as a construction is.
+        (el.source.type === 'fitted' && el.source.plane !== undefined && doomed.has(el.source.plane.ref))
       const aligned = withOrient && el.orient !== undefined && doomed.has(el.orient.ref)
       if (built || aligned) {
         doomed.add(el.id)

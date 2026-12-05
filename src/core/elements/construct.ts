@@ -71,6 +71,10 @@ export interface CreationMethod {
   /** A construction that searches the scan and can be confined to a surface
    *  marked by hand — the same brush a fit is confined with. */
   surface?: boolean
+  /** A fit with no click-to-grow way of finding its surface: the marking
+   *  by hand is the only way to collect it, so the choice between the two is
+   *  not offered. */
+  markedOnly?: boolean
 }
 
 /** Whether a method's draft can take a hand-marked surface: every fit, and
@@ -483,6 +487,16 @@ export const CREATION_METHODS: readonly CreationMethod[] = [
     slots: [],
     params: [],
     minPicks: 3,
+  },
+  {
+    id: 'circle-marked',
+    kind: 'circle',
+    mode: 'fit',
+    label: 'Fit to marked points, in a plane',
+    hint: 'Mark the scan just inside the hole’s mouth — the chamfer, the first thread — and choose the plane the hole is in. Only the marked points that stand off the plane are fitted; the circle lies in the plane.',
+    slots: [{ role: 'plane', label: 'Plane the circle lies in' }],
+    params: [{ key: 'maxDepth', label: 'Max depth (optional)', unit: 'mm' }], // units-ok: an id
+    markedOnly: true,
   },
   {
     id: 'circle-plane-cylinder',

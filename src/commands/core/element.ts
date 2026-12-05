@@ -4,6 +4,7 @@
 // draft is opened, filled and created exactly as a person does it, and closed
 // again before the command returns.
 
+import { basePlaneOf } from '../../core/basePlanes'
 import { hasDiameter } from '../../core/elements/assumed'
 import { methodsForKind, scanOpsOfMethod } from '../../core/elements/construct'
 import { isExtendable, type ExtendSide } from '../../core/elements/extend'
@@ -44,6 +45,8 @@ import { measureRef } from './dimension'
 const FIT_KINDS = ['plane', 'sphere', 'cylinder', 'cone', 'torus', 'paraboloid', 'point', 'circle'] as const
 type FitKind = (typeof FIT_KINDS)[number]
 const SURFACE_KINDS = ['plane', 'sphere', 'cylinder', 'cone', 'torus', 'paraboloid'] as const
+/** What element.fit_marked fits: those, and a circle in a plane. */
+const MARKED_KINDS = [...SURFACE_KINDS, 'circle'] as const
 const ALL_KINDS: readonly ElementKind[] = ['point', 'line', 'plane', 'sphere', 'cylinder', 'cone', 'circle', 'torus', 'paraboloid']
 
 const sigmaSchema = enumOf(
@@ -442,14 +445,16 @@ async function fitRim(input: Finishing & { kind: FitKind; at?: unknown; rim: num
 
 // ---- element.fit_marked -------------------------------------------------------
 
-const fitMarked: Command<{ kind: (typeof SURFACE_KINDS)[number]; vertices?: number[]; marked?: boolean; box?: { min: Vec3; max: Vec3 }; normal?: { dir: Vec3; withinDeg?: number } } & Finishing> = {
+const fitMarked: Command<{ kind: (typeof MARKED_KINDS)[number]; vertices?: number[]; marked?: boolean; box?: { min: Vec3; max: Vec3 }; normal?: { dir: Vec3; withinDeg?: number }; plane?: ElementRef; maxDepth?: number } & Finishing> = {
   name: 'fit_marked',
   title: 'Fit an element to a marked surface',
   description:
-    'Fit a plane, sphere, cylinder, cone, torus or paraboloid to exactly the scan vertices given, with no search for the surface — vertices, or marked: true for the points the last element.fit { mark: true }, scan.segment { mark } or scan.query { mark: true } left marked, or box (with normal: only those facing a way) for every vertex inside it. The element keeps the marking as its recipe. Returns the element, and with box how many points it took. One undo step.',
+    'Fit a plane, sphere, cylinder, cone, torus, paraboloid or circle to exactly the scan vertices given, with no search for the surface — vertices, or marked: true for the points the last element.fit { mark: true }, scan.segment { mark } or scan.query { mark: true } left marked, or box (with normal: only those facing a way) for every vertex inside it. The element keeps the marking as its recipe. A circle needs plane — the plane it lies in, a plane element or "XY", "YZ", "XZ" — and is for a hole seen only just inside its mouth, a tapped hole mostly in shadow: mark the chamfer and the first thread, and only the marked points that stand off the plane (more than 3 × the plane’s σ, and not less than half the scan’s point spacing there) are fitted, so a ring of the face round the mouth does no harm; maxDepth (mm) leaves out points deeper than that. Both sides of the plane count. The circle’s centre is on the plane and its normal is the plane’s; one circle per fit. It is refused with the count and the threshold when too few marked points stand off the plane, when almost none do (the marking is on the face), or when they lie on a line. The circle follows its plane: it is fitted again when the plane is, on a scan swap and when a project opens. Returns the element, and with box how many points it took. One undo step.',
   input: obj(
     {
-      kind: enumOf(SURFACE_KINDS, 'What to fit.'),
+      kind: enumOf(MARKED_KINDS, 'What to fit.'),
+      plane: elementRefSchema('Circle: the plane it lies in — a plane element by id or name, a section, or "XY", "YZ", "XZ". Required for a circle, refused for any other kind.'),
+      maxDepth: num('Circle: marked points deeper than this off the plane are left out, mm; none by default.', { exclusiveMinimum: 0 }),
       vertices: arr(int(undefined, { minimum: 0 }), 'The scan vertices of the surface.', { minItems: 3 }),
       marked: bool('The points left marked, in place of vertices.'),
       box: obj({ min: vec3('Lowest corner, mm.'), max: vec3('Highest corner, mm.') }, ['min', 'max'], 'The scan inside a box, in place of vertices.'),
@@ -463,6 +468,8 @@ const fitMarked: Command<{ kind: (typeof SURFACE_KINDS)[number]; vertices?: numb
     requireScan()
     requireMeasureFree()
     requireRoundForKnown(input)
+    if (input.kind === 'circle' && input.plane === undefined) throw new CommandError('invalid_input', 'A circle is fitted in a plane — give plane: a plane element, or "XY", "YZ", "XZ". Without one it is a cylinder you are after.')
+    if (input.kind !== 'circle' && (input.plane !== undefined || input.maxDepth !== undefined)) throw new CommandError('invalid_input', `plane and maxDepth are for a circle, not a ${input.kind}.`)
     if ([input.vertices !== undefined, input.marked === true, input.box !== undefined].filter(Boolean).length !== 1) throw new CommandError('invalid_input', 'Give vertices, marked: true or box — one of them.')
     if (input.normal && !input.box) throw new CommandError('invalid_input', 'normal goes with box.')
     const count = useStore.getState().vertexCount
@@ -470,15 +477,33 @@ const fitMarked: Command<{ kind: (typeof SURFACE_KINDS)[number]; vertices?: numb
     if (bad !== undefined) throw new CommandError('invalid_input', `The scan has no vertex ${bad} — it has ${count}.`)
     const vertices = input.vertices ? Uint32Array.from(input.vertices) : input.box ? await boxVertices(input.box, input.normal) : Uint32Array.from(requireMarked().vertices)
     if (input.box && vertices.length < 3) throw new CommandError('invalid_input', `Only ${vertices.length} scan points lie in the box${input.normal ? ' facing that way' : ''} — a surface needs more.`)
+    // The plane, before a box is opened: a refusal leaves nothing behind.
+    const plane = input.plane !== undefined ? planeOrSectionRef(input.plane) : undefined
     const m = commandHost().session.measure
     showWorkspace('elements')
     try {
       m.startDraft(input.kind)
+      if (plane !== undefined) {
+        const s = useStore.getState()
+        s.setDraftMethod('circle-marked')
+        useStore.getState().setDraftRef(0, plane)
+        if (useStore.getState().draft?.refs[0] !== plane) throw new CommandError('invalid_input', 'That plane cannot be used — the circle would depend on itself.')
+        if (input.maxDepth !== undefined) useStore.getState().setDraftParam(0, input.maxDepth)
+      }
       if (input.sigma !== undefined) useStore.getState().setDraftSigma(input.sigma)
       if (input.knownDiameter !== undefined) useStore.getState().setDraftKnownDiameter(input.knownDiameter)
       await m.runDraftPaintFit(input.kind, vertices)
       const id = finishAndCreate(input)
-      return { element: created(id), ...(input.box ? { points: vertices.length } : {}) }
+      const made = useStore.getState().elements.find((e) => e.id === id)
+      const { elements, sections } = useStore.getState()
+      const planeName = plane !== undefined ? basePlaneOf(plane)?.name ?? [...elements, ...sections].find((e) => e.id === plane)?.name : undefined
+      return {
+        element: created(id),
+        ...(input.box ? { points: vertices.length } : {}),
+        ...(plane !== undefined && made?.fit
+          ? { inPlane: { plane: planeName, marked: vertices.length, offPlane: made.fit.regionSize, used: made.fit.usedPoints, ...(input.maxDepth !== undefined ? { maxDepth: input.maxDepth } : {}) } }
+          : {}),
+      }
     } finally {
       closeDraft()
     }

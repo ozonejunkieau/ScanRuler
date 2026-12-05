@@ -12,13 +12,14 @@ import { creationMethod } from '../core/elements/construct'
 import { elementKindInfo } from '../core/elements/kinds'
 import { fitWindow } from '../core/elements/extend'
 import { circleFromPoints, withCircleZone } from '../core/fit/circle'
+import type { CirclePlane } from '../core/fit/circleInPlane'
 import type { FitGuide } from '../core/fit/guide'
 import { baseSeedPlane } from '../core/symmetry'
 import type { ElementKind, FitTold, Vec3 } from '../core/types'
 import type { MeshWorkerClient } from '../core/workerClient'
 import { draftColorOf, useStore } from '../state/store'
 import { useMark } from '../state/markStore'
-import { dimensionRefsOf } from '../state/sectionModel'
+import { constructionRefsOf, dimensionRefsOf } from '../state/sectionModel'
 import type { SceneManager } from '../viewer/SceneManager'
 import { forgetSurface, rememberSurface } from './surfaces'
 import { usePrefs } from '../state/prefsStore'
@@ -63,6 +64,27 @@ export function measureWorkspace({ clientRef, sceneRef }: MeasureDeps) {
     useStore.getState().setDraftSelection(null)
   }
 
+  /** The plane a circle fitted in a plane lies in, as it stands now: an
+   *  element's, a section's or a coordinate plane's. Null when it is not a
+   *  plane with geometry — deleted, or a construction gone degenerate. */
+  const circlePlane = (ref: number | null | undefined): CirclePlane | null => {
+    if (ref == null) return null
+    const s = useStore.getState()
+    const fit = constructionRefsOf(s.elements, s.sections, s.modelSize).find((r) => r.id === ref)?.fit
+    return fit?.kind === 'plane' ? { center: fit.center, normal: fit.normal, sigma: fit.sigma } : null
+  }
+
+  /** What a circle in a plane was last fitted against: the plane's geometry
+   *  and the part's pose. A coordinate plane does not move with the part, so
+   *  an alignment changes the circle's plane without touching the plane's
+   *  own numbers — the pose is part of the key. */
+  const planeKey = (plane: CirclePlane): string =>
+    JSON.stringify([plane.center, plane.normal, plane.sigma, useStore.getState().appliedAlignment ? [...useStore.getState().appliedAlignment!.r, ...useStore.getState().appliedAlignment!.t] : null])
+  const fittedAgainst = new Map<number, string>()
+  /** The newest fit of each such circle, so a slower, older one never lands
+   *  over it. */
+  const circleSeq = new Map<number, number>()
+
   /** Re-fit an already measured element (on project load, where the fits are
    *  saved without their surfaces). A hand-marked element re-fits on its
    *  marked surface, an auto-fitted one from its seeds, each with the fit
@@ -87,10 +109,23 @@ export function measureWorkspace({ clientRef, sceneRef }: MeasureDeps) {
     // and one told what surface it is after is told again.
     const window = fitWindow(el?.extend)
     const guide = el?.source.type === 'fitted' ? el.source.guide : undefined
+    // A circle in a plane is fitted in the plane as it stands now.
+    const inPlane = el?.source.type === 'fitted' ? el.source.plane : undefined
+    const seq = (circleSeq.get(elementId) ?? 0) + 1
+    if (inPlane) circleSeq.set(elementId, seq)
     try {
-      const result = selection
-        ? await clientRef.current!.fitSelection(kind, selection, settings, window)
-        : await clientRef.current!.fit(kind, seeds, settings, window, guide)
+      let result
+      if (inPlane) {
+        const plane = circlePlane(inPlane.ref)
+        if (!plane || !selection) throw new Error('The plane this circle lies in is not available.')
+        fittedAgainst.set(elementId, planeKey(plane))
+        result = await clientRef.current!.fitCircleInPlane(selection, plane, settings, inPlane.maxDepth)
+        if (circleSeq.get(elementId) !== seq) return null
+      } else {
+        result = selection
+          ? await clientRef.current!.fitSelection(kind, selection, settings, window)
+          : await clientRef.current!.fit(kind, seeds, settings, window, guide)
+      }
       if (!stillCurrent()) return null
       // The surface goes on record before the fit does, so whatever re-reads
       // the elements on the fit landing finds the points already there.
@@ -166,8 +201,19 @@ export function measureWorkspace({ clientRef, sceneRef }: MeasureDeps) {
     const settings = draftSettings()
     const window = fitWindow(useStore.getState().draft?.extend)
     useStore.getState().setDraftSelection(selection)
+    const circle = useStore.getState().draft
+    const inPlane = circle?.kind === 'circle' && circle.method === 'circle-marked'
+    // A circle in a plane waits for its plane: the marking alone does not
+    // say where the circle lies.
+    const plane = inPlane ? circlePlane(circle!.refs[0]) : null
+    if (inPlane && !plane) {
+      useStore.setState((s) => (s.draft ? { draft: { ...s.draft, status: 'empty', fit: undefined, message: undefined } } : {}))
+      return
+    }
     try {
-      const result = await clientRef.current!.fitSelection(kind, selection, settings, window)
+      const result = plane
+        ? await clientRef.current!.fitCircleInPlane(selection, plane, settings, Number.isFinite(circle!.params[0]) ? circle!.params[0] : undefined)
+        : await clientRef.current!.fitSelection(kind, selection, settings, window)
       if (seq !== draftSeq.current || !useStore.getState().draft) return
       draftRegion.current = result.region
       useStore.getState().resolveDraft(result)
@@ -359,13 +405,58 @@ export function measureWorkspace({ clientRef, sceneRef }: MeasureDeps) {
       s.draft?.method === 'point-centroid' &&
       s.draft.status === 'empty' &&
       s.draft.params.some((p) => !Number.isFinite(p))
-    return useStore.subscribe((s, prev) => {
+    const stopCentroid = useStore.subscribe((s, prev) => {
       if (!pending(s) || pending(prev)) return
       // After the change that opened it has reached everyone listening.
       queueMicrotask(() => {
         if (pending(useStore.getState())) void measureCentroid()
       })
     })
+
+    // A circle fitted in a plane follows the plane: fitted again when the
+    // plane's geometry moves — it was re-fitted, edited, rebuilt from its own
+    // sources, or the part was aligned under a coordinate plane. The key says
+    // what the circle was last fitted against, so its own fit landing, which
+    // changes the elements too, starts nothing.
+    const stopCircles = useStore.subscribe((s, prev) => {
+      if (s.elements === prev.elements && s.sections === prev.sections && s.appliedAlignment === prev.appliedAlignment) return
+      for (const el of s.elements) {
+        if (el.source.type !== 'fitted' || !el.source.plane || !el.source.selection) continue
+        const plane = circlePlane(el.source.plane.ref)
+        if (!plane) continue
+        const key = planeKey(plane)
+        const known = fittedAgainst.get(el.id)
+        // Never fitted in this session — just opened or created: whoever made
+        // it fitted it against the plane as it is.
+        if (known === undefined) fittedAgainst.set(el.id, key)
+        else if (known !== key) {
+          fittedAgainst.set(el.id, key)
+          queueMicrotask(() => {
+            const now = useStore.getState().elements.find((e) => e.id === el.id)
+            if (now?.source.type === 'fitted' && now.source.plane) void runFit(el.id, el.kind, [], now.source.selection)
+          })
+        }
+      }
+    })
+
+    // The open draft of such a circle is measured again when its plane or its
+    // depth limit is changed.
+    const stopDraft = useStore.subscribe((s, prev) => {
+      const d = s.draft
+      const was = prev.draft
+      if (!d || !was || d.kind !== 'circle' || d.method !== 'circle-marked' || was.method !== 'circle-marked') return
+      if (!d.selection || d.selection.length === 0) return
+      if (Object.is(d.refs[0], was.refs[0]) && Object.is(d.params[0], was.params[0])) return
+      queueMicrotask(() => {
+        const now = useStore.getState().draft
+        if (now?.selection && now.method === 'circle-marked') void runDraftPaintFit('circle', now.selection)
+      })
+    })
+    return () => {
+      stopCentroid()
+      stopCircles()
+      stopDraft()
+    }
   }
 
   return {

@@ -513,7 +513,7 @@ choice of creation methods:
 | **Sphere, Cylinder, Cone** | fit to the scan |
 | **Torus** | fit to the scan — one click on a round: a fillet, a bend, an O-ring seat. Reads the tube radius (the fillet's R) and the ring's; its axis is an axis wherever one is asked for |
 | **Paraboloid** | fit to the scan — one click on the surface of a paraboloid of revolution, for example an antenna reflector or a mirror. Reads the focal length (vertex → focus), the vertex radius of curvature R = 2f, the vertex and the opening axis, and the diameter and depth over the fitted region; its vertex is a point and its axis an axis wherever one is asked for, and **Focus of a paraboloid** makes the focus a point of its own |
-| **Circle** | through **3 or more picked points** (three give the exact circle, more refine a best fit — a hole rim, a boss edge) · intersection of a plane with a cylinder or a sphere · typed-in diameter + normal + center |
+| **Circle** | through **3 or more picked points** (three give the exact circle, more refine a best fit — a hole rim, a boss edge) · **fit to marked points, in a plane** (a tapped hole seen only just inside its mouth — [below](#a-circle-in-a-plane-from-marked-points)) · intersection of a plane with a cylinder or a sphere · typed-in diameter + normal + center |
 
 A construction made of points alone — through three points, through two,
 the midpoint of two — is clicked together on the part: its slots ask for
@@ -579,6 +579,54 @@ STEP like a typed-in element, cut sections, and serve as datums — aligning
 the symmetry plane onto a coordinate plane in [Align part](#aligning-the-part)
 is what decides where the mirror goes, and the centroid can be the zero
 point.
+
+#### A circle in a plane, from marked points
+
+A tapped hole on a face is mostly in shadow: the scanner sees a few points
+just inside its mouth — the chamfer, the first thread crest — and nothing
+below. Three picked points make a circle, but not a trustworthy one, and a
+cylinder fitted to a sliver of bore has no length to hold its axis. The face
+round the hole, though, is a plane the scan knows well. **Circle → Fit to
+marked points, in a plane** takes that plane as an input and lets the marked
+points decide where the circle sits in it and how big it is.
+
+1. Choose **Fit to marked points, in a plane** under *Created*, then pick a
+   marking tool and mark the scan just inside the hole's mouth.
+2. Choose the **plane the circle lies in**. A plane is required: without one
+   the points would fit a cylinder, not a circle. It can be any plane element,
+   measured or constructed, a section, or one of the **XY, YZ and XZ** planes.
+3. Optionally set a **max depth**: marked points deeper than that below the
+   plane are left out, to keep the thread's lower turns or a narrower bore
+   out of the fit.
+4. **Create circle.**
+
+Only the marked points that stand **off the plane** are used. Points marked on
+the face would form a ring round the mouth, wider than the hole, and pull the
+circle outward, so a point must lie further from the plane than **three times
+the plane's own σ** to count — and never less than **half the scan's point
+spacing** where the marking lies, which is what holds when the plane is a
+coordinate plane or a construction and has no σ of its own, and scales with
+the scan rather than being a fixed distance. Points on both sides of the plane
+count: which way a plane's normal points depends on how it was measured, and a
+point's distance from the face means the same either way. The used points are
+projected onto the plane and a circle fitted through them in it, with the same
+orthogonal-distance fit as a circle through picked points and the same
+**Used points** outlier cut-off as the other fits, which belongs to the
+element.
+
+The circle lies in the plane — its centre is on it and its normal is the
+plane's — and one fit makes one circle: mark one hole at a time. Its Ø, σ and
+form error are reported like any circle's, and **Assumed Ø** and **Align**
+work on it as on any other. The element keeps its marking, its plane and its
+depth limit as its recipe: it is fitted again when a project opens, when the
+scan is swapped, and whenever its plane is re-fitted, edited or rebuilt, or
+the part is aligned; deleting the plane deletes the circle with it, as for a
+construction. It works on a mesh scan.
+
+It is refused, saying why, when too few of the marked points stand off the
+plane (the count and the distance are given), when almost none of them do —
+the marking is on the face: mark inside the hole's mouth — and when the points
+lie on a line.
 
 Either search can be confined to a **marked surface**: switch *Search on* to
 *Marked surface* and the same window, brush and lasso a hand-marked fit uses
@@ -1742,6 +1790,12 @@ picks previewing a circle on the cube's top face, and a marked window measuring
 only its own points — zero of them while nothing is marked. It also photographs
 a picked point at two zoom levels: the marker has to come out the same number of
 pixels in both, where one sized to the part would come out nine times the area.
+The circle fitted to marked points in a plane has its own
+(`npm run e2e:circle-in-plane`): a generated plate with a chamfered Ø 8 hole, a
+plane fitted on its face, the hole's mouth and the face round it marked with a
+window, and the circle's Ø and centre read against the known hole — the ring of
+face in the window must not widen it — before the plane is moved, and then
+deleted, under it.
 
 ## Wall thickness
 

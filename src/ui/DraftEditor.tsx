@@ -105,7 +105,11 @@ export function DraftEditor({
     draft !== null && method !== null && takesSurface(method) && selectMode === 'paint'
   // What the brush is being dragged over: the feature itself for a fit, the
   // part of the scan a search may use for a construction.
-  const marked = method?.mode === 'fit' ? draftKind?.noun ?? 'surface' : 'surface the search may use'
+  const marked = method?.markedOnly
+    ? 'inside of the hole’s mouth'
+    : method?.mode === 'fit'
+      ? draftKind?.noun ?? 'surface'
+      : 'surface the search may use'
   const pickHint =
     !draft || !draftKind || !method
       ? ''
@@ -128,6 +132,51 @@ export function DraftEditor({
             : `Add more points if the ${draftKind.noun} is split across unconnected patches.`
 
   if (draft === null) return null
+
+  /** The slots and the typed numbers of a method: what a construction is
+   *  built from, and what a fit on the marking is told besides it. */
+  const refFields =
+    method === null ? null : (
+      <>
+        {method.slots.map((slot, i) => (
+          <RefSelect
+            key={i}
+            label={slot.label}
+            options={providersFor([slot.role], slotPool, blocked, slot.kinds)}
+            value={draft.refs[i]}
+            testId={`draft-ref-${i}`}
+            picking={draft.pickSlot === i}
+            onChange={(id) => setDraftRef(i, id)}
+            onPickNew={slot.role === 'point' && !slot.kinds && hasScan ? () => beginDraftPick(i) : undefined}
+          />
+        ))}
+        {method.params.map((p, i) => {
+          if (p.hidden) return null
+          // A length is typed in the units shown, rounded far below
+          // anything shown so the text reads back as typed.
+          const length = p.unit === 'mm'
+          const held = draft.params[i]
+          return (
+            <label className="field" key={p.key}>
+              <span>
+                {p.label}
+                {length ? ` (${len.word()})` : ''}
+              </span>
+              <input
+                type="number"
+                step="any"
+                data-test={`draft-param-${p.key}`}
+                value={Number.isFinite(held) ? (length ? Number(len.toDisplay(held).toFixed(6)) : held) : ''}
+                onChange={(e) => {
+                  const v = e.target.value === '' ? NaN : Number(e.target.value)
+                  setDraftParam(i, length ? len.fromDisplay(v) : v)
+                }}
+              />
+            </label>
+          )
+        })}
+      </>
+    )
 
   return (
     <>
@@ -180,7 +229,7 @@ export function DraftEditor({
             </label>
           )}
 
-          {method.mode === 'fit' && (
+          {method.mode === 'fit' && !method.markedOnly && (
             <label className="field">
               <span>
                 Surface
@@ -283,48 +332,15 @@ export function DraftEditor({
                   {draft.note}
                 </p>
               )}
-              {method.slots.map((slot, i) => (
-                <RefSelect
-                  key={i}
-                  label={slot.label}
-                  options={providersFor([slot.role], slotPool, blocked, slot.kinds)}
-                  value={draft.refs[i]}
-                  testId={`draft-ref-${i}`}
-                  picking={draft.pickSlot === i}
-                  onChange={(id) => setDraftRef(i, id)}
-                  onPickNew={
-                    slot.role === 'point' && !slot.kinds && hasScan ? () => beginDraftPick(i) : undefined
-                  }
-                />
-              ))}
-              {method.params.map((p, i) => {
-                if (p.hidden) return null
-                // A length is typed in the units shown, rounded far below
-                // anything shown so the text reads back as typed.
-                const length = p.unit === 'mm'
-                const held = draft.params[i]
-                return (
-                  <label className="field" key={p.key}>
-                    <span>
-                      {p.label}
-                      {length ? ` (${len.word()})` : ''}
-                    </span>
-                    <input
-                      type="number"
-                      step="any"
-                      data-test={`draft-param-${p.key}`}
-                      value={Number.isFinite(held) ? (length ? Number(len.toDisplay(held).toFixed(6)) : held) : ''}
-                      onChange={(e) => {
-                        const v = e.target.value === '' ? NaN : Number(e.target.value)
-                        setDraftParam(i, length ? len.fromDisplay(v) : v)
-                      }}
-                    />
-                  </label>
-                )
-              })}
+              {refFields}
             </>
           ) : (
-            <p className="hint">{pickHint}</p>
+            <>
+              <p className="hint">{pickHint}</p>
+              {/* A fit that is told something beside its marking — the plane
+                  a circle lies in. */}
+              {refFields}
+            </>
           )}
 
           <div className="dro">
@@ -361,7 +377,9 @@ export function DraftEditor({
                   {method.mode === 'construct'
                     ? 'Incomplete'
                     : paintingSurface
-                      ? 'Nothing marked'
+                      ? method.slots.some((_, i) => draft.refs[i] === null) && paintCount > 0
+                        ? `Choose ${method.slots.length === 1 ? 'the plane' : 'the references'}`
+                        : 'Nothing marked'
                       : draft.picks.length > 0
                         ? `${draft.picks.length} of ${method.minPicks ?? 1} points`
                         : 'No points picked'}

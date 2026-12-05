@@ -15,6 +15,7 @@ import type { ThicknessMethod } from './thickness/thickness'
 import type { AxialWindow, ElementKind, FitOutput, FitSettings, TextureNote, Vec3 } from './types'
 import type { ObjCompanions } from './parsers/objTexture'
 import type { FitGuide } from './fit/guide'
+import type { CirclePlane } from './fit/circleInPlane'
 import type { RayGrid, RimCircle, ScanRim, Tessellation } from './geometry/scanQa'
 import type { SheetReading } from './geometry/sheet'
 import type { MeshCentroid } from './geometry/centroid'
@@ -70,6 +71,16 @@ export type WorkerRequest =
       vertices: Uint32Array
       settings: FitSettings
       window?: AxialWindow
+    }
+  /** A circle on the vertices marked by hand, laid in a plane that is given:
+   *  see fit/circleInPlane. */
+  | {
+      type: 'fit-circle-plane'
+      requestId: number
+      vertices: Uint32Array
+      plane: CirclePlane
+      settings: FitSettings
+      maxDepth?: number
     }
   | { type: 'load-nominal'; requestId: number; name: string; buffer: ArrayBuffer; staged?: boolean; scale?: number }
   | { type: 'align'; requestId: number; mode: 'auto' }

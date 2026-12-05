@@ -4,13 +4,14 @@
 `ozonejunkieau/ScanRuler` branch `dev` is upstream [CNCKitchen/ScanRuler](https://github.com/CNCKitchen/ScanRuler)
 `main` with open pull requests merged in, so they can be used before they land. It exists only on
 this fork and is never the base of an upstream pull request. Upstream pull requests come from their
-own branches off upstream `main`, such as `feat/paraboloid`.
+own branches off upstream `main`, such as `feat/paraboloid` and `feat/circle-in-plane`.
 
 | PR | What | Merge commit on `dev` |
 | --- | --- | --- |
 | [#160](https://github.com/CNCKitchen/ScanRuler/pull/160) | Paraboloid element (the owner's PR) | `0509031`, review fixes in `bdab7a0` |
 | [#155](https://github.com/CNCKitchen/ScanRuler/pull/155) | Name a fitted surface when creating it | `ea6fe42` |
 | [#133](https://github.com/CNCKitchen/ScanRuler/pull/133) | Point clouds, Merge workspace, Cloud Tools, Reverse engineer on clouds | `0f2a673`, plus `84b44ae` |
+| branch `feat/circle-in-plane`, not yet a PR | A circle fitted to marked points, in a plane (a tapped hole seen only just inside its mouth) | the merge of `feat/circle-in-plane` |
 
 The top section of `CHANGELOG.md` records them, with the fixes made to carry #133 onto current
 `main`. That section, and this file, belong to `dev` only.
@@ -25,6 +26,7 @@ git merge origin/main        # then each PR only if its head moved:
 git merge pr-155
 git merge pr-133
 git merge feat/paraboloid
+git merge feat/circle-in-plane
 ```
 
 Use merges, not rebases, so each PR stays one merge that can be dropped with

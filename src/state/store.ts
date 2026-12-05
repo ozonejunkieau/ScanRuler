@@ -82,7 +82,7 @@ import type {
   SigmaPreset,
   Vec3,
 } from '../core/types'
-import { blockedRefs, defaultMethod, dependentsOf, type DimensionDraft, type Draft, draftFromElement, type Element, elementColor, evalConstructDraft, freshCounters, freshDraft, keptOf, nextPointPick, reevaluateConstructions, type SelectMode, transformSource, unlinkedSource, withoutRegion } from './elementModel'
+import { blockedRefs, defaultMethod, planeOfDraft, dependentsOf, type DimensionDraft, type Draft, draftFromElement, type Element, elementColor, evalConstructDraft, freshCounters, freshDraft, keptOf, nextPointPick, reevaluateConstructions, type SelectMode, transformSource, unlinkedSource, withoutRegion } from './elementModel'
 import { type AlignDraft, type AlignmentProposal, alignSlotPicks, withSlotPicks, withSlotRef } from './alignModel'
 import { basePlaneRefs, centreShadowDraft, constructionRefsOf, dimensionRefsOf, type Section, sectionMeasureRefs, type SectionDraft, sectionDraftReady, sectionKeyOf, type SectionKind, specFields, settleSectionDraft } from './sectionModel'
 export { type Section, type SectionDraft, sectionDraftColorOf, sectionDraftReady } from './sectionModel'
@@ -775,6 +775,10 @@ export const useStore = create<AppState>()((set, get) => ({
           s.elements,
           s.modelSize,
         ),
+        // A fit that can only be marked by hand has no click to wait for.
+        ...(creationMethod(s.draft.kind, method).markedOnly
+          ? { selectMode: 'paint' as const, statusText: creationMethod(s.draft.kind, method).hint, progress: null }
+          : {}),
       }
     }),
 
@@ -1079,7 +1083,7 @@ export const useStore = create<AppState>()((set, get) => ({
     const source: ElementSource =
       m.mode === 'fit'
         ? d.selection
-          ? { type: 'fitted', seeds: [], selection: d.selection, settings: d.settings }
+          ? { type: 'fitted', seeds: [], selection: d.selection, settings: d.settings, ...planeOfDraft(d) }
           : { type: 'fitted', seeds: d.picks.flat(), settings: d.settings, ...(d.guide ? { guide: d.guide } : {}) }
         : m.mode === 'pick'
           ? { type: 'picked' }

@@ -25,6 +25,8 @@ to use them before they land:
   turns it into a mesh. Very large clouds can be thinned as they are read.
   The **Merge** workspace aligns and merges several scans; **Cloud Tools**
   cleans and thins clouds; Reverse engineer works on clouds too.
+- Branch `feat/circle-in-plane`, not yet a PR: **A circle fitted to marked
+  points, in a plane** (its own entry is under Unreleased below).
 
 Changes made on `dev` to carry #133 on top of the current `main`:
 
@@ -39,6 +41,22 @@ Changes made on `dev` to carry #133 on top of the current `main`:
 
 ## Unreleased
 
+- **A circle fitted to marked points, in a plane** (2026-12-05). A tapped hole
+  is mostly in shadow: the scanner sees a few points just inside its mouth,
+  the chamfer and the first thread crest, and no cylinder can hold its axis
+  on that. **Circle → Fit to marked points, in a plane** takes the face the
+  hole is in as an input, any plane element or section or the XY, YZ or XZ
+  plane, and fits the circle to the marked points in it. Mark inside the
+  mouth, choose the plane, and optionally a **max depth**. Only the marked
+  points that stand off the plane count, further than three times the
+  plane's σ and never less than half the scan's point spacing there, so a
+  ring of the face round the hole does not pull the circle outward. The
+  circle lies in the plane, reports its Ø, σ and form error like any circle,
+  takes an assumed Ø and Align, and is fitted again when its plane is
+  re-fitted, the scan is swapped or the project is opened. Too few points off
+  the plane, a marking that is all face, or points on a line are refused, with
+  the count and the distance. Agents get it as `element.fit_marked { kind:
+  "circle", plane }`.
 - **Paraboloid** (2026-12-05). A new element, the paraboloid of revolution
   (for example an antenna reflector or a mirror): click on its surface and
   the 3D Measure workspace fits it to the true (orthogonal) distance, and

@@ -114,7 +114,7 @@ export function paintHintOf(s: {
   const { draft, painting, markGesture, markStraight, markCount, editingDraft } = s
   return !painting
     ? null
-    : markChipText(markGesture, markCount, `the ${elementKindInfo(draft!.kind).noun}`, {
+    : markChipText(markGesture, markCount, draft!.method === 'circle-marked' ? 'the inside of the hole’s mouth' : `the ${elementKindInfo(draft!.kind).noun}`, {
         idle: editingDraft ? 'Esc discards the changes' : 'Esc discards the element',
         live: 'Esc to navigate, twice to discard',
       }, markStraight) +
