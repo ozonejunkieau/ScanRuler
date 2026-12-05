@@ -1,6 +1,6 @@
 {
   "app": "0.12.3",
-  "saved": "2026-12-05T02:53:43.476Z",
+  "saved": "2026-12-05T11:42:18.059Z",
   "commands": [
     {
       "name": "align.auto",
@@ -1540,7 +1540,7 @@
     {
       "name": "element.fit_marked",
       "title": "Fit an element to a marked surface",
-      "description": "Fit a plane, sphere, cylinder, cone, torus or paraboloid to exactly the scan vertices given, with no search for the surface — vertices, or marked: true for the points the last element.fit { mark: true }, scan.segment { mark } or scan.query { mark: true } left marked, or box (with normal: only those facing a way) for every vertex inside it. The element keeps the marking as its recipe. Returns the element, and with box how many points it took. One undo step.",
+      "description": "Fit a plane, sphere, cylinder, cone, torus, paraboloid or circle to exactly the scan vertices given, with no search for the surface — vertices, or marked: true for the points the last element.fit { mark: true }, scan.segment { mark } or scan.query { mark: true } left marked, or box (with normal: only those facing a way) for every vertex inside it. The element keeps the marking as its recipe. A circle needs plane — the plane it lies in, a plane element or \"XY\", \"YZ\", \"XZ\" — and is for a hole seen only just inside its mouth, a tapped hole mostly in shadow: mark the chamfer and the first thread, and only the marked points that stand off the plane (more than 3 × the plane’s σ, and not less than half the scan’s point spacing there) are fitted, so a ring of the face round the mouth does no harm; maxDepth (mm) leaves out points deeper than that. Both sides of the plane count. The circle’s centre is on the plane and its normal is the plane’s; one circle per fit. It is refused with the count and the threshold when too few marked points stand off the plane, when almost none do (the marking is on the face), or when they lie on a line. The circle follows its plane: it is fitted again when the plane is, on a scan swap and when a project opens. Returns the element, and with box how many points it took. One undo step.",
       "input": {
         "type": "object",
         "properties": {
@@ -1552,9 +1552,30 @@
               "cylinder",
               "cone",
               "torus",
-              "paraboloid"
+              "paraboloid",
+              "circle"
             ],
             "description": "What to fit."
+          },
+          "plane": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "description": "Its id.",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "description": "Its name — \"Sphere 1\".",
+                "minLength": 1
+              }
+            ],
+            "description": "Circle: the plane it lies in — a plane element by id or name, a section, or \"XY\", \"YZ\", \"XZ\". Required for a circle, refused for any other kind."
+          },
+          "maxDepth": {
+            "type": "number",
+            "description": "Circle: marked points deeper than this off the plane are left out, mm; none by default.",
+            "exclusiveMinimum": 0
           },
           "vertices": {
             "type": "array",
