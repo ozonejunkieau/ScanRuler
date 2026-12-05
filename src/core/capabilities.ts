@@ -41,6 +41,10 @@ export const OP_CAPS = {
   recrease: { needsTriangles: false },
   fit: { needsTriangles: false },
   'fit-selection': { needsTriangles: false },
+  // A circle fitted to marked points in a plane takes its floor off the mesh's
+  // edge lengths where the marking lies; it is a mesh feature, and a cloud is
+  // meshed first.
+  'fit-circle-plane': { needsTriangles: true },
   'load-nominal': { needsTriangles: false },
   align: { needsTriangles: false },
   'align-abort': { needsTriangles: false },
