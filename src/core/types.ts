@@ -273,6 +273,15 @@ export interface CircleFit extends FitBase {
  *  vertices a fitted one was measured on. */
 export type FitData = SphereFit | CylinderFit | ConeFit | PlaneFit | PointFit | LineFit | CircleFit | TorusFit
 
+/** The plane a marked circle lies in, as its recipe keeps it. */
+export interface CirclePlaneRef {
+  /** A plane element's id, or a coordinate plane's (negative). */
+  ref: number
+  /** Marked points deeper than this off the plane are left out, mm. Absent:
+   *  no limit. */
+  maxDepth?: number
+}
+
 /** How an element came to be, and what is needed to rebuild it: fitted
  *  elements re-fit from their seeds with their own fit settings, picked
  *  points are fixed coordinates, constructions re-evaluate from their source
@@ -287,8 +296,14 @@ export type ElementSource =
    *  is what a fit from seeds was told about the surface it is after
    *  (element.fit's side, radius, axis, within), in the current frame: a
    *  small bore beside a large curved face may grow onto the wrong surface
-   *  from its seeds alone, so the guide is part of the recipe too. */
-  | { type: 'fitted'; seeds: number[]; selection?: Uint32Array; settings: FitSettings; guide?: FitGuide }
+   *  from its seeds alone, so the guide is part of the recipe too.
+   *  `plane` is a circle's: the plane it lies in — an element's id, or a
+   *  coordinate plane's negative one — and, optionally, how deep below it a
+   *  marked point may lie (mm). The marking is then the points just inside a
+   *  hole's mouth, and the circle is fitted through those of them that stand
+   *  off that plane (see core/fit/circleInPlane). It is part of the recipe
+   *  like the settings: the circle is fitted again whenever the plane moves. */
+  | { type: 'fitted'; seeds: number[]; selection?: Uint32Array; settings: FitSettings; guide?: FitGuide; plane?: CirclePlaneRef }
   | { type: 'picked' }
   /** `selection` is the surface a construction that searches the scan — a
    *  centroid, a symmetry plane — was confined to by hand, kept so the

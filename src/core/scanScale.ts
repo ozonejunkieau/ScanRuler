@@ -144,7 +144,12 @@ export function scaleFit(fit: FitData, s: number): FitData {
  *  lengths its construction holds of its own. Vertex numbers and references
  *  to other elements are as they were. */
 export function scaleSource(source: ElementSource, s: number): ElementSource {
-  if (source.type === 'fitted') return source.guide ? { ...source, guide: scaleGuide(source.guide, s) } : source
+  if (source.type === 'fitted') {
+    // A circle's depth limit is a length on the scan like the guide's.
+    const plane = source.plane?.maxDepth !== undefined ? { ...source.plane, maxDepth: source.plane.maxDepth * s } : source.plane
+    const scaled = plane !== source.plane ? { ...source, plane } : source
+    return scaled.guide ? { ...scaled, guide: scaleGuide(scaled.guide, s) } : scaled
+  }
   if (source.type !== 'constructed') return source
   const p = source.params
   const times = (from: number, to: number): number[] => p.map((v, i) => (i >= from && i < to ? v * s : v))

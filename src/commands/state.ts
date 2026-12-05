@@ -104,6 +104,9 @@ export function describeElement(el: Element) {
             cutoff: cutoffLabel(src.settings.sigma),
             ...(src.settings.knownDiameter !== undefined ? { knownDiameter: src.settings.knownDiameter } : {}),
             ...(src.selection ? { markedPoints: src.selection.length } : { seeds: [...src.seeds] }),
+            // A circle fitted to marked points: the plane it lies in, by id
+            // (negative for a coordinate plane), and its depth limit.
+            ...(src.plane ? { plane: src.plane.ref, ...(src.plane.maxDepth !== undefined ? { maxDepth: src.plane.maxDepth } : {}) } : {}),
           }
         : src.type === 'picked'
           ? { type: 'picked' as const }

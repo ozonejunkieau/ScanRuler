@@ -247,6 +247,14 @@ export function validateProjectParts(raw: unknown): void {
         known(object(source.settings, 'element.settings').method, PROJECT_NAMES.fitMethods, 'fit method')
       }
       if (source.type === 'fitted' && source.guide !== undefined) fitGuide(source.guide)
+      if (source.type === 'fitted' && source.plane !== undefined) {
+        // A circle fitted to marked points in a plane: the plane by id, as a
+        // construction names its sources, and an optional depth limit.
+        if (e.kind !== 'circle') invalid('element.plane')
+        const plane = object(source.plane, 'element.plane')
+        constructionRefs([plane.ref], 'element.plane.ref')
+        if (plane.maxDepth !== undefined && !(typeof plane.maxDepth === 'number' && Number.isFinite(plane.maxDepth) && plane.maxDepth > 0)) invalid('element.plane.maxDepth')
+      }
       if (e.fit !== undefined) {
         const fit = object(e.fit, 'element.fit')
         if (fit.kind !== e.kind) invalid('element.fit.kind')

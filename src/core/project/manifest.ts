@@ -16,7 +16,7 @@ import type { AlignResult, PointPair } from '../deviation/align'
 import type { Rigid } from '../deviation/rigid'
 import type { MaterialSide } from '../deviation/elementField'
 import type { Probe } from '../../state/probes'
-import type { FitSettings } from '../types'
+import type { CirclePlaneRef, FitSettings } from '../types'
 import type { ThicknessMethod } from '../thickness/thickness'
 import type { CalSource, FlatSubject, SheetState } from '../../state/flatStore'
 import type { FlatElement } from '../flat/elements'
@@ -97,7 +97,7 @@ export function rigidFromJson(j: RigidJson): Rigid {
  *  was measured with. */
 export type ElementJson = Omit<Element, 'source'> & {
   source:
-    | { type: 'fitted'; seeds: number[]; selection?: number[]; settings?: FitSettings }
+    | { type: 'fitted'; seeds: number[]; selection?: number[]; settings?: FitSettings; plane?: CirclePlaneRef }
     | { type: 'picked' }
     | { type: 'constructed'; method: string; refs: number[]; params: number[]; selection?: number[] }
 }
