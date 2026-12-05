@@ -19,6 +19,7 @@ import { useSectionView } from '../state/sectionViewStore'
 import { useShell } from '../state/shellStore'
 import { usePrefs } from '../state/prefsStore'
 import { useStore } from '../state/store'
+import { CLOUD_REFUSAL } from '../core/capabilities'
 import { Icon } from './icons'
 import { anyChanged, PartKey, PartOption, type ViewSwitch } from './PartKey'
 import { SectionViewKeys } from './SectionViewKeys'
@@ -96,7 +97,8 @@ export function ViewBar({
   const hasMap = useDeviation(mapHeld)
   const nominalReady = Boolean(nominalName) && !nominalBusy
   // Nothing to stand a second viewport up with until both parts are in.
-  const canSplit = Boolean(fileName) && nominalReady
+  const scanIsCloud = useStore((s) => s.scanIsCloud)
+  const canSplit = Boolean(fileName) && nominalReady && !scanIsCloud
 
   // The scan, shown or put away by the workspace that holds its key, by the
   // deviation workspace's own switch, or by the app's.
@@ -255,7 +257,9 @@ export function ViewBar({
                 disabled={!canSplit}
                 onClick={() => setSplit(!split)}
                 title={
-                  canSplit
+                  scanIsCloud
+                    ? CLOUD_REFUSAL
+                    : canSplit
                     ? 'Show the scan and the reference in two viewports that turn, pan and zoom together'
                     : 'Load both the scan and the reference to compare them side by side'
                 }
@@ -284,10 +288,12 @@ export function ViewBar({
                 className={mapOn === 'reference' ? 'on' : undefined}
                 data-test="toggle-map-on-reference"
                 aria-pressed={mapOn === 'reference'}
-                disabled={!hasMap}
+                disabled={!hasMap || (scanIsCloud && mapOn !== 'reference')}
                 onClick={() => setMapOn(mapOn === 'reference' ? 'scan' : 'reference')}
                 title={
-                  hasMap
+                  scanIsCloud && mapOn !== 'reference'
+                    ? CLOUD_REFUSAL
+                    : hasMap
                     ? 'Paint the map on the reference instead of the scan: the reference coloured by its distance to the scan. It shows reference material the scan does not have, and grey where no scan stands behind the reference.'
                     : 'Nothing measured yet — the map on the reference comes with the map'
                 }
