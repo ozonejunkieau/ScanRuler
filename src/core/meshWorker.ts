@@ -22,6 +22,7 @@ import { buildMeshGraph } from './geometry/buildGraph'
 import { wireSlots } from './geometry/wireSlots'
 import { scanRender, splitCreases, type CreaseSetting } from './geometry/crease'
 import { getFitter, getSelectionFitter } from './elements/registry'
+import { fitCircleOnMarked } from './fit/circleInPlane'
 import { NominalSurface } from './deviation/surface'
 import {
   alignFromPairsSteps,
@@ -436,6 +437,25 @@ function handle(msg: Exclude<WorkerRequest, { type: 'align-abort' }>): void {
         msg.settings,
         msg.window,
       )
+      post({ type: 'fit-ok', requestId: msg.requestId, result }, [result.region.buffer])
+    } catch (e) {
+      post({ type: 'error', requestId: msg.requestId, message: errorText(e) })
+    }
+    return
+  }
+
+  if (msg.type === 'fit-circle-plane') {
+    if (!graph) {
+      post({ type: 'error', requestId: msg.requestId, message: 'No model loaded.' })
+      return
+    }
+    try {
+      for (let i = 0; i < msg.vertices.length; i++) {
+        if (msg.vertices[i] >= graph.vertexCount) {
+          throw new Error('The marked surface does not belong to the loaded scan.')
+        }
+      }
+      const result = fitCircleOnMarked(graph, msg.vertices, msg.plane, msg.settings, msg.maxDepth)
       post({ type: 'fit-ok', requestId: msg.requestId, result }, [result.region.buffer])
     } catch (e) {
       post({ type: 'error', requestId: msg.requestId, message: errorText(e) })

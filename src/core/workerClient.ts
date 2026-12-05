@@ -25,6 +25,7 @@ import type { SectionCut } from './section/slice'
 import type { AxialWindow, ElementKind, FitOutput, FitSettings, TextureNote, Vec3 } from './types'
 import type { ObjCompanions } from './parsers/objTexture'
 import type { FitGuide } from './fit/guide'
+import type { CirclePlane } from './fit/circleInPlane'
 import type { PlaneRegionReport, Segmentation, SegmentOptions } from './fit/segment'
 import type { RayGrid } from './geometry/scanQa'
 import type { SerializedTree, WorkerRequest, WorkerResponse } from './workerProtocol'
@@ -307,6 +308,26 @@ export class MeshWorkerClient {
       vertices,
       settings,
       window,
+    })
+    return res.result
+  }
+
+  /** A circle on the surface marked by hand, laid in `plane`: only the
+   *  marked points off it count — see fit/circleInPlane. */
+  async fitCircleInPlane(
+    vertices: Uint32Array,
+    plane: CirclePlane,
+    settings: FitSettings,
+    maxDepth?: number,
+  ): Promise<FitOutput> {
+    const requestId = this.nextId++
+    const res = await this.request<Extract<WorkerResponse, { type: 'fit-ok' }>>({
+      type: 'fit-circle-plane',
+      requestId,
+      vertices,
+      plane,
+      settings,
+      ...(maxDepth !== undefined ? { maxDepth } : {}),
     })
     return res.result
   }
