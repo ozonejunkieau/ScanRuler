@@ -47,6 +47,7 @@
     "e2e:pick-fit": "node scripts/e2e-pick-fit.mjs",
     "e2e:element-deviation": "node scripts/e2e-element-deviation.mjs",
     "e2e:circle": "node scripts/e2e-circle.mjs",
+    "e2e:circle-in-plane": "node scripts/e2e-circle-in-plane.mjs",
     "e2e:thickness": "node scripts/e2e-thickness.mjs",
     "e2e:mesh": "node plugins/mesh-tools/scripts/e2e-mesh.mjs",
     "e2e:mesh-edits": "node plugins/mesh-tools/scripts/e2e-mesh-edits.mjs",

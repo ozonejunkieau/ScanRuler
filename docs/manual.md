@@ -1788,6 +1788,12 @@ picks previewing a circle on the cube's top face, and a marked window measuring
 only its own points — zero of them while nothing is marked. It also photographs
 a picked point at two zoom levels: the marker has to come out the same number of
 pixels in both, where one sized to the part would come out nine times the area.
+The circle fitted to marked points in a plane has its own
+(`npm run e2e:circle-in-plane`): a generated plate with a chamfered Ø 8 hole, a
+plane fitted on its face, the hole's mouth and the face round it marked with a
+window, and the circle's Ø and centre read against the known hole — the ring of
+face in the window must not widen it — before the plane is moved, and then
+deleted, under it.
 
 ## Wall thickness
 

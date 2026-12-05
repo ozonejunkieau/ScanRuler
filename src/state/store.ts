@@ -772,7 +772,9 @@ export const useStore = create<AppState>()((set, get) => ({
           s.modelSize,
         ),
         // A fit that can only be marked by hand has no click to wait for.
-        ...(creationMethod(s.draft.kind, method).markedOnly ? { selectMode: 'paint' as const } : {}),
+        ...(creationMethod(s.draft.kind, method).markedOnly
+          ? { selectMode: 'paint' as const, statusText: creationMethod(s.draft.kind, method).hint, progress: null }
+          : {}),
       }
     }),
 
